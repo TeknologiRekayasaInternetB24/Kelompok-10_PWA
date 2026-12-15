@@ -1,0 +1,152 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, dom, fileinfo, pdo_mysql, gd, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress --no-dev --optimize-autoloader
+
+      - name: Build frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Validate deployment secrets
+        run: |
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_PATH DEPLOY_URL DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then
+              echo "Secret $name belum diisi untuk environment ini." >&2
+              exit 1
+            fi
+          done
+
+      - name: Prepare SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
+
+      - name: Check remote shared environment
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "test -f '$DEPLOY_PATH/shared/.env' || (echo 'Buat $DEPLOY_PATH/shared/.env terlebih dahulu.' >&2; exit 1)"
+
+      - name: Upload release
+        run: |
+          RELEASE="$DEPLOY_PATH/releases/$GITHUB_SHA"
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "mkdir -p '$RELEASE' \
+              '$DEPLOY_PATH/shared/storage/app/public' \
+              '$DEPLOY_PATH/shared/storage/app/private' \
+              '$DEPLOY_PATH/shared/storage/framework/cache/data' \
+              '$DEPLOY_PATH/shared/storage/framework/sessions' \
+              '$DEPLOY_PATH/shared/storage/framework/views' \
+              '$DEPLOY_PATH/shared/storage/logs'"
+          rsync -az --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='node_modules/' \
+            --exclude='/storage/' \
+            --exclude='/public/storage' \
+            --exclude='/public/hot' \
+            --exclude='/.env' \
+            --exclude='/.env.*' \
+            --exclude='/.phpunit.cache/' \
+            --exclude='/.phpunit.result.cache' \
+            -e "ssh -i ~/.ssh/deploy_key -p $DEPLOY_PORT" \
+            ./ "$DEPLOY_USER@$DEPLOY_HOST:$RELEASE/"
+
+      - name: Prepare release and migrate
+        run: |
+          RELEASE="$DEPLOY_PATH/releases/$GITHUB_SHA"
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "
+            set -e
+            cd '$RELEASE'
+            rm -rf storage
+            ln -s '$DEPLOY_PATH/shared/storage' storage
+            rm -f .env
+            ln -s '$DEPLOY_PATH/shared/.env' .env
+            php artisan config:clear
+            php artisan migrate --force
+            php artisan storage:link
+            php artisan optimize
+          "
+
+      - name: Activate release and verify health
+        run: |
+          RELEASE="$DEPLOY_PATH/releases/$GITHUB_SHA"
+          PREVIOUS=$(ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "readlink '$DEPLOY_PATH/current' || true")
+
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "ln -sfn '$RELEASE' '$DEPLOY_PATH/current'"
+
+          if ! curl --location --fail --silent --show-error --max-time 15 "$DEPLOY_URL/up"; then
+            echo "Health check gagal, mengembalikan rilis sebelumnya." >&2
+            if [ -n "$PREVIOUS" ]; then
+              ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+                "ln -sfn '$PREVIOUS' '$DEPLOY_PATH/current'"
+            else
+              ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+                "rm -f '$DEPLOY_PATH/current'"
+            fi
+            exit 1
+          fi
+
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "ls -1dt '$DEPLOY_PATH/releases/'* 2>/dev/null | tail -n +6 | xargs -r rm -rf"
+
+      - name: Deployment summary
+        run: |
+          echo "Deploy ${{ inputs.environment }} berhasil." >> $GITHUB_STEP_SUMMARY
+          echo "- Commit: \`$GITHUB_SHA\`" >> $GITHUB_STEP_SUMMARY
+          echo "- URL: $DEPLOY_URL" >> $GITHUB_STEP_SUMMARY

@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Menu;
+use App\Services\CacheVersionService;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\View\View;
+
+class LandingController extends Controller
+{
+    public function __invoke(CacheVersionService $cache): View
+    {
+        $ttl = max(1, (int) config('catat_bebek.cache.landing_menu', 300));
+
+        $menus = Cache::remember(
+            $cache->key('landing', 'menus'),
+            now()->addSeconds($ttl),
+            fn () => Menu::query()->aktif()->orderBy('urutan')->orderBy('id')->get(),
+        );
+
+        return view('landing', [
+            'menus' => $menus,
+        ]);
+    }
+}
