@@ -98,8 +98,12 @@ jobs:
           coverage: none
           tools: composer:v2
 
-      - name: Install MySQL client
-        run: sudo apt-get update && sudo apt-get install -y mysql-client
+      - name: Verify MySQL client
+        run: |
+          # mysql and mysqldump sudah tersedia di image ubuntu-latest.
+          # Jangan install paket mysql-client karena ikut meng-upgrade mysql-server.
+          mysql --version
+          mysqldump --version
 
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
