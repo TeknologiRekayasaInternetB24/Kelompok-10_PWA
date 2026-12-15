@@ -119,6 +119,12 @@ class OcrUploadFlowTest extends TestCase
 
         expect(ProductAlias::query()->where('alias', 'bbk bkr mdu')->firstOrFail()->product_id)
             ->toBe($bakar->getKey());
+
+        $this->actingAs($user)
+            ->get('/order')
+            ->assertOk()
+            ->assertSee('Lihat nota asli')
+            ->assertSee(route('nota.berkas', $upload), false);
     }
 
     public function test_nota_yang_sudah_disimpan_tidak_bisa_disimpan_dua_kali(): void
@@ -173,6 +179,33 @@ class OcrUploadFlowTest extends TestCase
             ->assertJsonValidationErrors('berkas');
 
         $this->assertDatabaseCount('uploads', 0);
+    }
+
+    public function test_berkas_nota_asli_dapat_dibuka_dari_halaman_review(): void
+    {
+        Storage::fake('local');
+
+        $this->app->instance(OcrEngine::class, new FakeOcrEngine);
+
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post('/nota', [
+                'berkas' => UploadedFile::fake()->image('nota-warung.jpg', 400, 600),
+            ], ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $upload = Upload::query()->firstOrFail();
+
+        $this->actingAs($user)
+            ->get('/nota/review/'.$upload->getKey())
+            ->assertOk()
+            ->assertSee('Buka file asli')
+            ->assertSee(route('nota.berkas', $upload), false);
+
+        $this->actingAs($user)
+            ->get(route('nota.berkas', $upload))
+            ->assertOk();
     }
 
     public function test_pdf_tanpa_pdftoppm_menghasilkan_status_gagal_dan_pesan_jelas(): void

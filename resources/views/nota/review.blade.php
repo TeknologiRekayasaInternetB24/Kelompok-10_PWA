@@ -70,7 +70,16 @@
                         <h2 class="text-sm font-bold text-stone-900">Pratinjau Nota</h2>
                         <p class="text-xs text-stone-500" x-text="fileName"></p>
                     </div>
-                    <span class="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-semibold text-stone-600">Asli</span>
+                    @if ($berkasUrl)
+                        <a
+                            href="{{ $berkasUrl }}"
+                            target="_blank"
+                            rel="noopener"
+                            class="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-[#145335] hover:bg-emerald-100 transition"
+                        >Buka file asli ↗</a>
+                    @else
+                        <span class="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-semibold text-stone-600">Asli</span>
+                    @endif
                 </div>
 
                 {{-- Jika user upload gambar asli --}}

@@ -112,6 +112,9 @@ class NotaController extends Controller
         }
 
         $hasil = $upload->hasil_json ?? [];
+        $berkasUrl = $upload->exists && Storage::disk('local')->exists($upload->file_path)
+            ? route('nota.berkas', $upload)
+            : null;
 
         return view('nota.review', [
             'upload' => $upload,
@@ -121,11 +124,8 @@ class NotaController extends Controller
             'products' => Product::query()->orderBy('nama')->get(),
             'orderTypes' => OrderType::options(),
             'uploadError' => $upload->error,
-            'previewUrl' => $upload->exists
-                && $upload->mime !== 'application/pdf'
-                && Storage::disk('local')->exists($upload->file_path)
-                    ? route('nota.berkas', $upload)
-                    : null,
+            'berkasUrl' => $berkasUrl,
+            'previewUrl' => $berkasUrl !== null && $upload->mime !== 'application/pdf' ? $berkasUrl : null,
         ]);
     }
 

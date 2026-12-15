@@ -98,7 +98,23 @@
                     <tbody class="divide-y divide-stone-100 text-sm">
                         @forelse ($orders as $order)
                             <tr class="hover:bg-stone-50/70 transition">
-                                <td class="py-3.5 pl-6 pr-4 font-bold text-stone-900">{{ $order->kode }}</td>
+                                <td class="py-3.5 pl-6 pr-4 font-bold text-stone-900">
+                                    {{ $order->kode }}
+                                    @if ($order->sumber === \App\Enums\OrderSource::Ocr)
+                                        <span class="mt-1 flex items-center gap-1.5">
+                                            <span class="inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-900">OCR</span>
+                                            @if ($order->upload)
+                                                <a
+                                                    href="{{ route('nota.berkas', $order->upload) }}"
+                                                    target="_blank"
+                                                    rel="noopener"
+                                                    title="Buka foto nota asli: {{ $order->upload->original_name }}"
+                                                    class="text-[11px] font-semibold text-[#156d42] hover:underline"
+                                                >Lihat nota asli</a>
+                                            @endif
+                                        </span>
+                                    @endif
+                                </td>
                                 <td class="py-3.5 pr-4 text-stone-500 text-xs">
                                     {{ $order->tanggal->translatedFormat('d M Y') }}
                                     <span class="text-stone-400">· {{ $order->created_at?->format('H:i') }}</span>

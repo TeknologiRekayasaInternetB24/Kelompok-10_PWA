@@ -22,7 +22,7 @@ class OrderService
     public function daftar(array $filter = []): Collection
     {
         $query = Order::query()
-            ->with(['items.product'])
+            ->with(['items.product', 'upload'])
             ->orderByDesc('tanggal')
             ->orderByDesc('created_at')
             ->orderByDesc('id');
