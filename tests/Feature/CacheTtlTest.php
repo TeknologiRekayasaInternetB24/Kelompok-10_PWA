@@ -4,10 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\Menu;
 use App\Models\Order;
+use App\Models\Product;
+use App\Models\Setting;
+use App\Models\StockDaily;
+use App\Services\CacheVersionService;
 use App\Services\DashboardService;
 use App\Services\ReportService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -30,7 +35,8 @@ class CacheTtlTest extends TestCase
 
         $this->get('/')->assertSee('Menu Awal');
 
-        DB::table('menus')->where('id', $menu->getKey())->update(['nama' => 'Menu Setelah TTL']);
+        DB::table('menus')->where('id', $menu->getKey())
+            ->update(['nama' => 'Menu Setelah TTL']);
 
         $this->get('/')
             ->assertSee('Menu Awal')
@@ -101,5 +107,63 @@ class CacheTtlTest extends TestCase
         ]);
 
         expect($service->harian($tanggal)['omzet'])->toBe(75000);
+    }
+
+    public function test_laporan_mingguan_di_cache_dan_kedaluwarsa_setelah_ttl(): void
+    {
+        config()->set('catat_bebek.cache.report_mingguan', 5);
+        $ttl = (int) config('catat_bebek.cache.report_mingguan');
+
+        $mulai = today()->toDateString();
+
+        $order = Order::factory()->create([
+            'tanggal' => $mulai,
+            'total' => 25000,
+        ]);
+
+        $service = app(ReportService::class);
+
+        expect($service->mingguan($mulai)['total'])->toBe(25000);
+
+        DB::table('orders')
+            ->where('id', $order->getKey())
+            ->update(['total' => 50000]);
+
+        expect($service->mingguan($mulai)['total'])->toBe(25000);
+
+        $this->travel($ttl + 1)->seconds();
+
+        expect($service->mingguan($mulai)['total'])->toBe(50000);
+    }
+
+    public function test_product_stock_daily_dan_setting_menaikkan_versi_cache(): void
+    {
+        Cache::flush();
+
+        $cache = app(CacheVersionService::class);
+
+        $models = [
+            Product::factory(),
+            StockDaily::factory(),
+            Setting::factory(),
+        ];
+
+        foreach ($models as $factory) {
+            $dashboardAwal = $cache->version('dashboard');
+            $reportAwal = $cache->version('report');
+
+            $model = $factory->create();
+
+            expect($cache->version('dashboard'))->toBe($dashboardAwal + 1)
+                ->and($cache->version('report'))->toBe($reportAwal + 1);
+
+            $dashboardSebelumUpdate = $cache->version('dashboard');
+            $reportSebelumUpdate = $cache->version('report');
+
+            $model->save();
+
+            expect($cache->version('dashboard'))->toBe($dashboardSebelumUpdate + 1)
+                ->and($cache->version('report'))->toBe($reportSebelumUpdate + 1);
+        }
     }
 }
