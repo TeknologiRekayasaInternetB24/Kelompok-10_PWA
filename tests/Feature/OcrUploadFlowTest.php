@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Contracts\OcrEngine;
 use App\Contracts\ReceiptExtractor;
+use App\Contracts\VisionReceiptExtractor;
 use App\Enums\UploadStatus;
 use App\Models\Order;
 use App\Models\Product;
@@ -12,6 +13,8 @@ use App\Models\Setting;
 use App\Models\Upload;
 use App\Models\User;
 use App\Services\Ocr\FakeOcrEngine;
+use App\Services\ProcessOcrUpload;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -419,5 +422,104 @@ class OcrUploadFlowTest extends TestCase
         expect($upload->hasil_json['sumber'])->toBe('llm')
             ->and($upload->hasil_json['rows'][0]['ocr_name'])->toBe('Kopi Susu')
             ->and($upload->hasil_json['rows'][0]['price'])->toBe(10000);
+    }
+
+    public function test_nota_tulis_tangan_dibaca_vision_lalu_direview_dan_disimpan(): void
+    {
+        Storage::fake('local');
+        Setting::factory()->create();
+        config(['catat_bebek.ocr.vision.driver' => 'groq']);
+
+        $bakar = Product::factory()->create(['nama' => 'Bebek Bakar Madu', 'harga' => 39000]);
+        $teh = Product::factory()->create(['nama' => 'Es Teh Manis', 'harga' => 5000]);
+
+        $this->app->instance(OcrEngine::class, new FakeOcrEngine('teks tesseract tidak dipakai'));
+
+        $this->app->instance(VisionReceiptExtractor::class, new class implements VisionReceiptExtractor
+        {
+            public function extract(string $absolutePath): ?array
+            {
+                return [
+                    'tanggal' => '2026-12-15',
+                    'pelanggan' => 'Bu Siti',
+                    'items' => [
+                        ['nama' => 'Bebek Bakar Madu', 'qty' => 1, 'harga' => 39000, 'total' => 39000, 'keyakinan' => 92.0],
+                        ['nama' => 'Es Teh Manis', 'qty' => 4, 'harga' => 5000, 'total' => 20000, 'keyakinan' => 55.0],
+                    ],
+                ];
+            }
+        });
+
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post('/nota', [
+                'berkas' => UploadedFile::fake()->image('nota-tangan.jpg', 900, 1200),
+            ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('status', 'done')
+            ->assertJsonPath('jumlah_baris', 2);
+
+        $upload = Upload::query()->firstOrFail();
+        $rows = $upload->hasil_json['rows'];
+
+        expect($upload->hasil_json['sumber'])->toBe('vision')
+            ->and($upload->hasil_json['tanggal'])->toBe('2026-12-15')
+            ->and($upload->hasil_json['pelanggan'])->toBe('Bu Siti')
+            ->and($rows[0]['name'])->toBe($bakar->nama)
+            ->and($rows[0]['price'])->toBe(39000)
+            ->and($rows[0]['uncertain'])->toBeFalse()
+            ->and($rows[1]['name'])->toBe($teh->nama)
+            ->and($rows[1]['price'])->toBe(5000)
+            ->and($rows[1]['confidence'])->toBeLessThan(90)
+            ->and($rows[1]['uncertain'])->toBeTrue();
+
+        $this->actingAs($user)
+            ->get('/nota/review/'.$upload->getKey())
+            ->assertOk()
+            ->assertSee('Dibaca AI')
+            ->assertSee('Bu Siti');
+
+        $this->actingAs($user)
+            ->post('/nota/'.$upload->getKey().'/simpan', [
+                'tanggal' => '2026-12-15',
+                'tipe' => 'takeaway',
+                'metode_bayar' => 'Tunai',
+                'pelanggan' => 'Bu Siti',
+                'items' => collect($rows)->map(fn (array $row): array => [
+                    'name' => $row['name'],
+                    'ocr_name' => $row['ocr_name'],
+                    'qty' => $row['qty'],
+                ])->all(),
+            ])
+            ->assertRedirect('/order');
+
+        expect((int) Order::query()->firstOrFail()->total)->toBe(39000 + (4 * 5000));
+    }
+
+    public function test_job_process_ocr_upload_berjalan_langsung_dan_bisa_diantrekan(): void
+    {
+        Storage::fake('local');
+
+        Product::factory()->create(['nama' => 'Bebek Goreng Original', 'harga' => 35000]);
+
+        $this->app->instance(OcrEngine::class, new FakeOcrEngine('Bebek Goreng Original x1 35.000'));
+
+        $file = UploadedFile::fake()->image('nota-job.jpg', 400, 600);
+        $path = $file->store('nota', 'local');
+
+        $upload = Upload::query()->create([
+            'original_name' => 'nota-job.jpg',
+            'file_path' => $path,
+            'mime' => 'image/jpeg',
+            'status' => UploadStatus::Pending,
+        ]);
+
+        expect(new ProcessOcrUpload($upload))->toBeInstanceOf(ShouldQueue::class);
+
+        ProcessOcrUpload::dispatchSync($upload);
+
+        expect($upload->refresh()->status)->toBe(UploadStatus::Done)
+            ->and($upload->hasil_json['rows'])->toHaveCount(1);
     }
 }

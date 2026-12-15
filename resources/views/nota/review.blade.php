@@ -11,7 +11,8 @@
             @js($previewUrl),
             @js($upload->mime === 'application/pdf'),
             @js($upload->original_name),
-            @js($upload->exists ? $upload->getKey() : null)
+            @js($upload->exists ? $upload->getKey() : null),
+            @js($pelangganOrder)
         )"
         class="space-y-6"
     >
@@ -25,7 +26,7 @@
                         class="rounded-full bg-amber-100 border border-amber-300 px-3 py-0.5 text-xs font-bold text-amber-900"
                         x-text="`${uncertainCount} baris perlu diperiksa`"
                     ></span>
-                    @if (($sumber ?? 'rule') === 'llm')
+                    @if (in_array($sumber ?? 'rule', ['llm', 'vision'], true))
                         <span
                             class="rounded-full bg-sky-100 border border-sky-300 px-3 py-0.5 text-xs font-bold text-sky-900"
                             title="Format nota tidak dikenali parser, jadi dibaca ulang dengan AI. Tetap periksa hasilnya."
