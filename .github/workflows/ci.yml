@@ -55,3 +55,117 @@ jobs:
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
         run: php artisan test
+
+  backup-restore-rollback:
+    name: Backup, restore & rollback
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: catat_bebek
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: catat_bebek
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: PasswordUji123!
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, dom, fileinfo, pdo_mysql, gd, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - name: Install MySQL client
+        run: sudo apt-get update && sudo apt-get install -y mysql-client
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan config:clear
+
+      - name: Migrate and seed database
+        run: php artisan migrate:fresh --seed --force
+
+      - name: Verify seeded data
+        run: |
+          USERS=$(MYSQL_PWD=root mysql --protocol=TCP -h 127.0.0.1 -u root -N -e "SELECT COUNT(*) FROM catat_bebek.users")
+          MENUS=$(MYSQL_PWD=root mysql --protocol=TCP -h 127.0.0.1 -u root -N -e "SELECT COUNT(*) FROM catat_bebek.menus")
+          echo "users=$USERS menus=$MENUS"
+          test "$USERS" -ge 1
+          test "$MENUS" -ge 1
+
+      - name: Backup database
+        run: |
+          mkdir -p storage/backups
+          MYSQL_PWD=root mysqldump --protocol=TCP -h 127.0.0.1 -u root \
+            --single-transaction --routines --triggers \
+            catat_bebek > storage/backups/catat_bebek.sql
+          test -s storage/backups/catat_bebek.sql
+          wc -c storage/backups/catat_bebek.sql
+
+      - name: Upload backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-backup
+          path: storage/backups/catat_bebek.sql
+          retention-days: 7
+
+      - name: Restore backup into an empty database
+        run: |
+          MYSQL_PWD=root mysql --protocol=TCP -h 127.0.0.1 -u root \
+            -e "DROP DATABASE IF EXISTS catat_bebek; CREATE DATABASE catat_bebek CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+          MYSQL_PWD=root mysql --protocol=TCP -h 127.0.0.1 -u root catat_bebek \
+            < storage/backups/catat_bebek.sql
+          RESTORED_USERS=$(MYSQL_PWD=root mysql --protocol=TCP -h 127.0.0.1 -u root -N -e "SELECT COUNT(*) FROM catat_bebek.users")
+          RESTORED_MENUS=$(MYSQL_PWD=root mysql --protocol=TCP -h 127.0.0.1 -u root -N -e "SELECT COUNT(*) FROM catat_bebek.menus")
+          echo "restored_users=$RESTORED_USERS restored_menus=$RESTORED_MENUS"
+          test "$RESTORED_USERS" -ge 1
+          test "$RESTORED_MENUS" -ge 1
+          php artisan migrate:status
+
+      - name: Rollback all migrations
+        run: |
+          php artisan migrate:rollback --force
+          if MYSQL_PWD=root mysql --protocol=TCP -h 127.0.0.1 -u root -N -e "SHOW TABLES FROM catat_bebek LIKE 'menus'" | grep -q menus; then
+            echo "Tabel menus masih ada setelah rollback." >&2
+            exit 1
+          fi
+          if MYSQL_PWD=root mysql --protocol=TCP -h 127.0.0.1 -u root -N -e "SHOW TABLES FROM catat_bebek LIKE 'users'" | grep -q users; then
+            echo "Tabel users masih ada setelah rollback." >&2
+            exit 1
+          fi
+
+      - name: Migrate and seed again after rollback
+        run: |
+          php artisan migrate --force
+          php artisan db:seed --force
+          RESTORED_USERS=$(MYSQL_PWD=root mysql --protocol=TCP -h 127.0.0.1 -u root -N -e "SELECT COUNT(*) FROM catat_bebek.users")
+          test "$RESTORED_USERS" -ge 1
+          MYSQL_PWD=root mysql --protocol=TCP -h 127.0.0.1 -u root -N -e "SHOW TABLES FROM catat_bebek LIKE 'menus'" | grep -qx menus

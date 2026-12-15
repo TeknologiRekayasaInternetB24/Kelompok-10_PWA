@@ -7,6 +7,65 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Catat Bebek
+
+Aplikasi administrasi warung bebek: order, stok harian, laporan, prediksi, cuaca, dan OCR nota. Stack: Laravel 13, PHP 8.3, MySQL untuk lokal/produksi, SQLite in-memory untuk test, dan Blade + Alpine.js tanpa React/Vue.
+
+### Setup
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+```
+
+Isi `ADMIN_PASSWORD` di `.env` dengan kata sandi yang kuat (wajib; seeder menolak kata sandi kosong). Sesuaikan `DB_*` bila memakai MySQL, lalu:
+
+```bash
+php artisan migrate --seed
+npm install
+npm run build
+```
+
+Seeder inti membuat akun admin, profil usaha, dan empat produk awal. Data demo **tidak** ikut dijalankan.
+
+### Data demo
+
+Data demo mencakup delapan minggu order dan stok dengan penanda `is_demo = true`.
+
+```bash
+# Isi data demo (aman dijalankan berulang; data demo lama diganti)
+php artisan db:seed --class=DemoDataSeeder
+
+# Hapus semua data demo tanpa menyentuh data asli
+php artisan demo:hapus
+```
+
+Di produksi, `DemoDataSeeder` menolak berjalan kecuali diberi flag eksplisit:
+
+```bash
+php artisan db:seed --class=DemoDataSeeder --force
+```
+
+`demo:hapus` juga meminta konfirmasi di produksi; tambahkan `--force` untuk melewatinya.
+
+### Lokasi cuaca
+
+Lokasi diambil dari browser admin lebih dulu. Urutan prioritas `App\Services\LocationResolver`:
+
+1. `gps_browser` - koordinat terbaru admin di tabel `users`, maksimal 24 jam.
+2. `lokasi_warung` - koordinat tetap di tabel `settings`.
+3. `bawaan_config` - `BUSINESS_LATITUDE` / `BUSINESS_LONGITUDE` dari `.env` sebagai cadangan terakhir.
+
+Jika ketiganya kosong, resolver mengembalikan `null` tanpa error. `BUSINESS_LATITUDE` dan `BUSINESS_LONGITUDE` opsional.
+
+### Test dan format
+
+```bash
+php artisan test --compact
+vendor/bin/pint --test
+```
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
