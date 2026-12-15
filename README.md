@@ -488,7 +488,7 @@ Relasi penting:
   - `json`
 - Composer 2.
 - MySQL 8 untuk lokal dan produksi.
-- Node.js 20 dan npm.
+- Node.js `^20.19.0` atau `>=22.12.0`, dan npm.
 - Git.
 
 ### Opsional
