@@ -55,7 +55,7 @@ class OcrParserService
      * Susun baris review dari item yang sudah diekstrak. Dipakai parser aturan
      * maupun ekstraktor LLM agar pencocokan produk dan catatan tetap sama.
      *
-     * @param  array<int, array{nama: string, qty: ?int, harga: ?int, total: ?int}>  $items
+     * @param  array<int, array{nama: string, qty: ?int, harga: ?int, total: ?int, keyakinan?: ?float}>  $items
      * @return array{tanggal: ?string, rows: array<int, array<string, mixed>>, confidence: float}
      */
     public function bentukHasil(array $items, ?string $tanggal = null, bool $ketat = false): array
@@ -83,6 +83,7 @@ class OcrParserService
                 'qty' => $item['qty'] ?? null,
                 'harga' => $item['harga'] ?? null,
                 'total' => $item['total'] ?? null,
+                'keyakinan' => $item['keyakinan'] ?? null,
             ], count($rows) + 1);
         }
 
@@ -335,7 +336,7 @@ class OcrParserService
     /**
      * Ubah satu item hasil ekstraksi menjadi baris review.
      *
-     * @param  array{nama: string, qty: ?int, harga: ?int, total: ?int}  $item
+     * @param  array{nama: string, qty: ?int, harga: ?int, total: ?int, keyakinan?: ?float}  $item
      * @return array<string, mixed>
      */
     private function buatBaris(array $item, int $id): array
@@ -375,6 +376,12 @@ class OcrParserService
                 $total = $totalProduk;
                 $confidence -= 15;
             }
+        }
+
+        $keyakinanBacaan = $item['keyakinan'] ?? null;
+
+        if (is_numeric($keyakinanBacaan)) {
+            $confidence = min($confidence, (float) $keyakinanBacaan);
         }
 
         $confidence = max(0.0, min(100.0, round($confidence, 1)));

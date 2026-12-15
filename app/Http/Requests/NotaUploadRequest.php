@@ -36,6 +36,7 @@ class NotaUploadRequest extends FormRequest
         return [
             'berkas.required' => 'Pilih berkas nota terlebih dahulu.',
             'berkas.file' => 'Berkas nota gagal diunggah.',
+            'berkas.uploaded' => 'Berkas nota gagal diunggah. Pastikan folder sementara PHP (upload_tmp_dir) dapat ditulis.',
             'berkas.mimes' => 'Format nota harus JPG, PNG, atau PDF.',
             'berkas.mimetypes' => 'Isi berkas tidak sesuai dengan format gambar atau PDF.',
             'berkas.max' => 'Ukuran nota maksimal 10 MB.',

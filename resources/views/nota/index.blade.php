@@ -52,6 +52,18 @@
                             >
                         </label>
 
+                        <label class="sm:hidden inline-flex items-center gap-2 rounded-full bg-emerald-hero px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-900/15 hover:opacity-95 transition cursor-pointer">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-3z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                            <span>Ambil Foto</span>
+                            <input
+                                type="file"
+                                accept="image/*"
+                                capture="environment"
+                                class="sr-only"
+                                @change="pick($event)"
+                            >
+                        </label>
+
                         <button
                             type="button"
                             @click="useSample()"
@@ -60,6 +72,16 @@
                             Coba Pakai Nota Contoh
                         </button>
                     </div>
+                </div>
+
+                {{-- Pesan gagal unggah (mis. berkas terlalu besar / koneksi putus) --}}
+                <div
+                    x-show="pesan && stage === 'idle'"
+                    x-cloak
+                    class="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                    role="alert"
+                >
+                    <span x-text="pesan"></span>
                 </div>
 
                 {{-- Status Proses OCR --}}

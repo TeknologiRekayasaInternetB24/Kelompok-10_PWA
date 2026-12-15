@@ -13,6 +13,8 @@ use Throwable;
  */
 class GroqReceiptExtractor implements ReceiptExtractor
 {
+    use NormalisasiJawabanLlm;
+
     public function __construct(
         private readonly string $apiKey,
         private readonly string $model,
@@ -60,25 +62,9 @@ class GroqReceiptExtractor implements ReceiptExtractor
             return null;
         }
 
-        $konten = $response->json('choices.0.message.content');
+        $data = $this->ambilJson($response->json('choices.0.message.content'));
 
-        if (! is_string($konten) || trim($konten) === '') {
-            Log::warning('LLM OCR tidak mengembalikan konten.');
-
-            return null;
-        }
-
-        $konten = trim($konten);
-        $awal = strpos($konten, '{');
-        $akhir = strrpos($konten, '}');
-
-        if ($awal !== false && $akhir !== false && $akhir > $awal) {
-            $konten = substr($konten, $awal, $akhir - $awal + 1);
-        }
-
-        $data = json_decode($konten, true);
-
-        if (! is_array($data)) {
+        if ($data === null) {
             Log::warning('Jawaban LLM OCR bukan JSON valid.');
 
             return null;
@@ -90,7 +76,12 @@ class GroqReceiptExtractor implements ReceiptExtractor
             $normal = $this->normalisasiItem($item);
 
             if ($normal !== null) {
-                $items[] = $normal;
+                $items[] = [
+                    'nama' => $normal['nama'],
+                    'qty' => $normal['qty'],
+                    'harga' => $normal['harga'],
+                    'total' => $normal['total'],
+                ];
             }
         }
 
@@ -120,96 +111,5 @@ Aturan:
 - Jangan mengarang item atau harga. Jika harga tidak terbaca, tetap tulis item dengan harga 0.
 - tanggal dalam format YYYY-MM-DD; null jika tidak ada tanggal yang valid.
 PROMPT;
-    }
-
-    /**
-     * @return array{nama: string, qty: int, harga: int, total: int}|null
-     */
-    private function normalisasiItem(mixed $item): ?array
-    {
-        if (! is_array($item)) {
-            return null;
-        }
-
-        $nama = trim((string) ($item['nama'] ?? ''));
-        $nama = preg_replace('/\s+/u', ' ', $nama) ?? $nama;
-
-        if (mb_strlen($nama) < 2 || mb_strlen($nama) > 120) {
-            return null;
-        }
-
-        $qty = $this->keBilangan($item['qty'] ?? null);
-        $harga = $this->keBilangan($item['harga'] ?? null);
-        $total = $this->keBilangan($item['total'] ?? null);
-
-        $qty = $qty !== null && $qty >= 1 ? min(999, $qty) : 1;
-
-        if ($harga === null && $total !== null) {
-            $harga = $total % $qty === 0 ? intdiv($total, $qty) : $total;
-        }
-
-        if ($harga === null) {
-            return null;
-        }
-
-        if ($total === null) {
-            $total = $harga * $qty;
-        } elseif ($qty > 1 && $total !== $harga * $qty && $total % $qty === 0) {
-            $harga = intdiv($total, $qty);
-        } elseif ($total !== $harga * $qty) {
-            $total = $harga * $qty;
-        }
-
-        if ($harga < 100 || $harga > 10_000_000 || $total < 100 || $total > 10_000_000) {
-            return null;
-        }
-
-        return [
-            'nama' => $nama,
-            'qty' => $qty,
-            'harga' => $harga,
-            'total' => $total,
-        ];
-    }
-
-    private function keBilangan(mixed $nilai): ?int
-    {
-        if (is_int($nilai)) {
-            return $nilai;
-        }
-
-        if (is_float($nilai)) {
-            return (int) round($nilai);
-        }
-
-        if (! is_string($nilai)) {
-            return null;
-        }
-
-        $nilai = trim($nilai);
-
-        if ($nilai === '') {
-            return null;
-        }
-
-        $nilai = preg_replace('/(?<=\d)[.,]\d{1,2}$/', '', $nilai) ?? $nilai;
-        $angka = preg_replace('/[^\d]/', '', $nilai) ?? '';
-
-        return $angka === '' ? null : (int) $angka;
-    }
-
-    private function normalisasiTanggal(mixed $tanggal): ?string
-    {
-        if (! is_string($tanggal)) {
-            return null;
-        }
-
-        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', trim($tanggal), $cocok) !== 1) {
-            return null;
-        }
-
-        return checkdate((int) $cocok[2], (int) $cocok[3], (int) $cocok[1])
-            ? trim($tanggal)
-            : null;
     }
 }

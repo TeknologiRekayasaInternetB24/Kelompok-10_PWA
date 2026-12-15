@@ -893,6 +893,7 @@ Alpine.data('notaUpload', (options) => ({
 
     pick(event) {
         const file = event.target.files?.[0];
+        event.target.value = '';
 
         if (!file) {
             return;
@@ -932,11 +933,11 @@ Alpine.data('notaUpload', (options) => ({
 /*
  * Halaman Review Nota OCR (2 kolom: pratinjau di kiri, tabel edit hasil bacaan di kanan).
  */
-Alpine.data('notaReview', (initialRows, ordersUrl, saveUrl, csrf, tanggal, orderTypes, products, previewUrl, pdf, defaultFileName, uploadId) => ({
+Alpine.data('notaReview', (initialRows, ordersUrl, saveUrl, csrf, tanggal, orderTypes, products, previewUrl, pdf, defaultFileName, uploadId, defaultCustomer) => ({
     rows: initialRows,
     orderType: orderTypes.takeaway ? 'takeaway' : (Object.keys(orderTypes)[0] || 'takeaway'),
     payment: 'Tunai',
-    customer: 'Nota Kertas #18',
+    customer: defaultCustomer || 'Nota Kertas #18',
     products,
     pdf,
     previewDataUrl: String(uploadId || '') === sessionStorage.getItem('bebek_ocr_upload')

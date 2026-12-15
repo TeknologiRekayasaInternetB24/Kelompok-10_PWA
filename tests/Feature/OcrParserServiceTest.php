@@ -168,6 +168,17 @@ class OcrParserServiceTest extends TestCase
             ->and($hasil['rows'][0]['price'])->toBe(2000);
     }
 
+    public function test_singkatan_bbk_gr_cocok_dengan_bebek_goreng(): void
+    {
+        $goreng = Product::factory()->create(['nama' => 'Bebek Goreng', 'harga' => 35000]);
+        Product::factory()->create(['nama' => 'Bebek Bakar', 'harga' => 39000]);
+
+        $hasil = app(OcrParserService::class)->cocokkanProduk('bbk gr');
+
+        expect($hasil['product']?->getKey())->toBe($goreng->getKey())
+            ->and($hasil['confidence'])->toBeGreaterThanOrEqual(OcrParserService::AMBANG_COCOK);
+    }
+
     public function test_nama_produk_ambigu_tidak_langsung_dipilih(): void
     {
         Product::factory()->create(['nama' => 'Bebek Goreng']);

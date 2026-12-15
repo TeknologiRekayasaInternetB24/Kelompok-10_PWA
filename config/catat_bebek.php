@@ -81,5 +81,11 @@ return [
             'timeout' => (int) env('OCR_LLM_TIMEOUT', 30),
             'max_chars' => (int) env('OCR_LLM_MAX_CHARS', 16000),
         ],
+        'vision' => [
+            'driver' => env('OCR_VISION_DRIVER', 'none'),
+            'model' => env('OCR_VISION_MODEL', 'meta-llama/llama-4-scout-17b-16e-instruct'),
+            'timeout' => (int) env('OCR_VISION_TIMEOUT', 60),
+            'max_image_px' => (int) env('OCR_VISION_MAX_IMAGE_PX', 2000),
+        ],
     ],
 ];

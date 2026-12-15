@@ -24,7 +24,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class NotaController extends Controller
 {
     public function __construct(
-        private readonly ProcessOcrUpload $processOcrUpload,
         private readonly OcrParserService $parser,
         private readonly OrderService $orderService,
     ) {}
@@ -49,7 +48,9 @@ class NotaController extends Controller
             'status' => UploadStatus::Pending,
         ]);
 
-        $upload = $this->processOcrUpload->proses($upload);
+        ProcessOcrUpload::dispatchSync($upload);
+        $upload->refresh();
+
         $pesan = $upload->status === UploadStatus::Done
             ? 'Nota berhasil dibaca. Periksa hasilnya sebelum menyimpan order.'
             : 'Nota gagal dibaca. Anda masih dapat mengisi baris menu secara manual.';
@@ -112,20 +113,21 @@ class NotaController extends Controller
         }
 
         $hasil = $upload->hasil_json ?? [];
+        $berkasUrl = $upload->exists && Storage::disk('local')->exists($upload->file_path)
+            ? route('nota.berkas', $upload)
+            : null;
 
         return view('nota.review', [
             'upload' => $upload,
             'rows' => $hasil['rows'] ?? [],
             'tanggalOrder' => $hasil['tanggal'] ?? today()->toDateString(),
+            'pelangganOrder' => $hasil['pelanggan'] ?? '',
             'sumber' => $hasil['sumber'] ?? 'rule',
             'products' => Product::query()->orderBy('nama')->get(),
             'orderTypes' => OrderType::options(),
             'uploadError' => $upload->error,
-            'previewUrl' => $upload->exists
-                && $upload->mime !== 'application/pdf'
-                && Storage::disk('local')->exists($upload->file_path)
-                    ? route('nota.berkas', $upload)
-                    : null,
+            'berkasUrl' => $berkasUrl,
+            'previewUrl' => $berkasUrl !== null && $upload->mime !== 'application/pdf' ? $berkasUrl : null,
         ]);
     }
 

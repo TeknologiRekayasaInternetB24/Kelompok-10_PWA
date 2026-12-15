@@ -4,10 +4,13 @@ namespace App\Providers;
 
 use App\Contracts\OcrEngine;
 use App\Contracts\ReceiptExtractor;
+use App\Contracts\VisionReceiptExtractor;
 use App\Models\Product;
 use App\Services\Ocr\FakeOcrEngine;
 use App\Services\Ocr\GroqReceiptExtractor;
+use App\Services\Ocr\GroqVisionReceiptExtractor;
 use App\Services\Ocr\NullReceiptExtractor;
+use App\Services\Ocr\NullVisionReceiptExtractor;
 use App\Services\Ocr\TesseractOcrEngine;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -40,6 +43,20 @@ class AppServiceProvider extends ServiceProvider
                 baseUrl: (string) config('services.groq.url'),
                 timeout: (int) config('catat_bebek.ocr.llm.timeout'),
                 maxChars: (int) config('catat_bebek.ocr.llm.max_chars'),
+            );
+        });
+
+        $this->app->bind(VisionReceiptExtractor::class, function (): VisionReceiptExtractor {
+            if (config('catat_bebek.ocr.vision.driver') !== 'groq') {
+                return new NullVisionReceiptExtractor;
+            }
+
+            return new GroqVisionReceiptExtractor(
+                apiKey: (string) config('services.groq.key'),
+                model: (string) config('catat_bebek.ocr.vision.model'),
+                baseUrl: (string) config('services.groq.url'),
+                timeout: (int) config('catat_bebek.ocr.vision.timeout'),
+                maxImagePx: (int) config('catat_bebek.ocr.vision.max_image_px'),
             );
         });
     }
