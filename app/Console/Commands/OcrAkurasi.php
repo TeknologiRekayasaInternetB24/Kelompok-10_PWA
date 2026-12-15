@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use Throwable;
 
-#[Signature('ocr:akurasi {folder : Folder berisi foto nota} {--truth= : Berkas JSON jawaban benar, default akurasi.json di folder} {--min=85 : Ambang akurasi minimal (persen)}')]
+#[Signature('ocr:akurasi {folder : Folder berisi foto nota} {--truth= : Berkas JSON jawaban benar, default akurasi.json di folder} {--min=85 : Ambang akurasi minimal (persen)} {--jeda=0 : Jeda detik antar nota untuk menghindari rate limit API}')]
 #[Description('Ukur akurasi pembacaan nota terhadap jawaban benar (foto -> item, qty, harga)')]
 class OcrAkurasi extends Command
 {
@@ -52,8 +52,13 @@ class OcrAkurasi extends Command
         $baris = [];
         $totalBenar = 0;
         $totalField = 0;
+        $jeda = max(0, (int) $this->option('jeda'));
 
-        foreach ($berkas as $path) {
+        foreach ($berkas as $index => $path) {
+            if ($jeda > 0 && $index > 0) {
+                sleep($jeda);
+            }
+
             $nama = basename($path);
             $harapan = $truth[$nama] ?? null;
 
@@ -184,19 +189,29 @@ class OcrAkurasi extends Command
     private function skorNama(string $harapan, array $row): float
     {
         $kiri = $this->normalisasi($harapan);
-        $kanan = $this->normalisasi((string) ($row['name'] ?? ''));
 
-        if ($kiri === '' || $kanan === '') {
+        if ($kiri === '') {
             return 0.0;
         }
 
-        if ($kiri === $kanan) {
-            return 100.0;
+        $terbaik = 0.0;
+
+        foreach ([$row['name'] ?? '', $row['ocr_name'] ?? ''] as $kandidat) {
+            $kanan = $this->normalisasi((string) $kandidat);
+
+            if ($kanan === '') {
+                continue;
+            }
+
+            if ($kiri === $kanan) {
+                return 100.0;
+            }
+
+            similar_text($kiri, $kanan, $persen);
+            $terbaik = max($terbaik, (float) $persen);
         }
 
-        similar_text($kiri, $kanan, $persen);
-
-        return (float) $persen;
+        return $terbaik;
     }
 
     private function normalisasi(string $teks): string

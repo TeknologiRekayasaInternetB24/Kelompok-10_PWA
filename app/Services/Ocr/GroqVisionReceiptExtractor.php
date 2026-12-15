@@ -45,7 +45,7 @@ class GroqVisionReceiptExtractor implements VisionReceiptExtractor
                 ->post(rtrim($this->baseUrl, '/').'/chat/completions', [
                     'model' => $this->model,
                     'temperature' => 0,
-                    'max_tokens' => 2048,
+                    'max_tokens' => 512,
                     'response_format' => ['type' => 'json_object'],
                     'messages' => [
                         ['role' => 'system', 'content' => $this->promptSistem()],
