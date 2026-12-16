@@ -6,7 +6,7 @@ Aplikasi web administrasi warung bebek untuk mencatat order, mengelola stok hari
 
 Aplikasi dibangun dengan **Laravel 13** dan **PHP 8.3**. Data operasional disimpan di **MySQL**, antarmuka memakai **Blade + Tailwind CSS**, sedangkan interaksi dan grafik memakai **Alpine.js + Chart.js**. Tidak ada React atau Vue: halaman dirender di server dan ditingkatkan secara progresif.
 
-> **Status:** fitur inti selesai dan teruji. Pada commit terakhir, **131 tes lulus dengan 727 assertion**. Pipeline CI berjalan di GitHub Actions. Deployment produksi disiapkan melalui workflow manual dan membutuhkan server, domain, serta kredensial yang dikelola terpisah dari repositori.
+> **Status:** fitur inti selesai dan teruji. Pada commit terakhir, **132 tes lulus dengan 731 assertion**. Pipeline CI berjalan di GitHub Actions. Deployment produksi disiapkan melalui workflow manual dan membutuhkan server, domain, serta kredensial yang dikelola terpisah dari repositori.
 
 ---
 
@@ -869,7 +869,7 @@ Tes mencakup:
 Jumlah tes pada commit terakhir:
 
 ```text
-131 tes, 727 assertion, semua lulus
+132 tes, 731 assertion, semua lulus
 ```
 
 ### Format kode
