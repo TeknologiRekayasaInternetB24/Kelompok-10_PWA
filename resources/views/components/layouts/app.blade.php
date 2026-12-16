@@ -55,13 +55,13 @@
             x-transition.opacity
             x-cloak
             @click="sidebarOpen = false"
-            class="fixed inset-0 z-30 bg-stone-900/40 backdrop-blur-[1px] lg:hidden"
+            class="fixed inset-0 z-30 bg-stone-900/40 backdrop-blur-[1px] min-[960px]:hidden"
         ></div>
 
         {{-- Sidebar Kiri (gaya Donezo) --}}
         <aside
-            :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-            class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 bg-[#F8F9F8] border-r border-stone-200/80 flex flex-col justify-between px-4 py-5 transition-transform duration-200 ease-out overflow-y-auto"
+            :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full min-[960px]:translate-x-0'"
+            class="fixed min-[960px]:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 bg-[#F8F9F8] border-r border-stone-200/80 flex flex-col justify-between px-4 py-5 transition-transform duration-200 ease-out overflow-y-auto"
         >
             <div>
                 {{-- Brand --}}
@@ -82,7 +82,7 @@
                     <button
                         type="button"
                         @click="sidebarOpen = false"
-                        class="lg:hidden p-1.5 rounded-xl text-stone-400 hover:bg-stone-200/60"
+                        class="min-[960px]:hidden p-1.5 rounded-xl text-stone-400 hover:bg-stone-200/60"
                         aria-label="Tutup menu"
                     >
                         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -216,7 +216,7 @@
                         <button
                             type="button"
                             @click="sidebarOpen = true"
-                            class="lg:hidden w-10 h-10 rounded-full bg-white border border-stone-200 flex items-center justify-center text-stone-700"
+                            class="min-[960px]:hidden w-10 h-10 rounded-full bg-white border border-stone-200 flex items-center justify-center text-stone-700"
                             aria-label="Buka navigasi"
                         >
                             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
