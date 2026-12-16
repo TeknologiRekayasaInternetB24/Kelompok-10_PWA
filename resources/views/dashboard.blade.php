@@ -185,17 +185,17 @@
     </div>
 
     {{-- Baris 2: Kartu Ringkas (Omzet hari ini, Jumlah order, Produk terlaris, Sisa stok) --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {{-- Omzet hari ini --}}
-        <article class="rounded-3xl bg-white border border-stone-200/80 p-5 shadow-[0_4px_20px_-10px_rgba(15,23,42,0.08)] flex flex-col justify-between">
+        <article class="rounded-3xl bg-white border border-stone-200/80 p-4 min-[1280px]:p-5 shadow-[0_4px_20px_-10px_rgba(15,23,42,0.08)] flex flex-col justify-between">
             <div class="flex items-center justify-between">
                 <span class="text-sm font-semibold text-stone-600">Omzet hari ini</span>
                 <a href="{{ route('laporan.index') }}" class="w-8 h-8 rounded-full border border-stone-200 flex items-center justify-center text-stone-600 hover:border-[#156d42] hover:text-[#156d42] transition" title="Lihat laporan">
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17 17 7M8 7h9v9"/></svg>
                 </a>
             </div>
-            <p class="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900 tabular-nums">Rp{{ number_format($ringkasan['omzet_hari_ini'], 0, ',', '.') }}</p>
-            <p class="mt-3 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+            <p class="mt-3 text-xl sm:text-2xl min-[1280px]:text-3xl font-extrabold tracking-tight text-stone-900 tabular-nums">Rp{{ number_format($ringkasan['omzet_hari_ini'], 0, ',', '.') }}</p>
+            <p class="mt-3 flex flex-wrap items-center gap-1.5 gap-y-1 text-xs font-medium text-emerald-700">
                 @if ($ringkasan['perubahan_omzet'] !== null)
                     <span @class([
                         'px-2 py-0.5 rounded-md border font-bold',
@@ -210,37 +210,37 @@
         </article>
 
         {{-- Jumlah order --}}
-        <article class="rounded-3xl bg-white border border-stone-200/80 p-5 shadow-[0_4px_20px_-10px_rgba(15,23,42,0.08)] flex flex-col justify-between">
+        <article class="rounded-3xl bg-white border border-stone-200/80 p-4 min-[1280px]:p-5 shadow-[0_4px_20px_-10px_rgba(15,23,42,0.08)] flex flex-col justify-between">
             <div class="flex items-center justify-between">
                 <span class="text-sm font-semibold text-stone-600">Jumlah order</span>
                 <a href="{{ route('orders.index') }}" class="w-8 h-8 rounded-full border border-stone-200 flex items-center justify-center text-stone-600 hover:border-[#156d42] hover:text-[#156d42] transition" title="Lihat order">
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17 17 7M8 7h9v9"/></svg>
                 </a>
             </div>
-            <p class="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900 tabular-nums">{{ $ringkasan['jumlah_order'] }} order</p>
-            <p class="mt-3 flex items-center gap-1.5 text-xs text-stone-500">
+            <p class="mt-3 text-xl sm:text-2xl min-[1280px]:text-3xl font-extrabold tracking-tight text-stone-900 tabular-nums">{{ $ringkasan['jumlah_order'] }} order</p>
+            <p class="mt-3 flex flex-wrap items-center gap-1.5 gap-y-1 text-xs text-stone-500">
                 <span class="px-2 py-0.5 rounded-md bg-stone-100 border border-stone-200 font-bold text-stone-700">{{ $ringkasan['jumlah_dine_in'] }} dine-in</span>
                 <span>{{ $ringkasan['jumlah_bukan_dine_in'] }} bawa pulang/online</span>
             </p>
         </article>
 
         {{-- Produk terlaris --}}
-        <article class="rounded-3xl bg-white border border-stone-200/80 p-5 shadow-[0_4px_20px_-10px_rgba(15,23,42,0.08)] flex flex-col justify-between">
+        <article class="rounded-3xl bg-white border border-stone-200/80 p-4 min-[1280px]:p-5 shadow-[0_4px_20px_-10px_rgba(15,23,42,0.08)] flex flex-col justify-between">
             <div class="flex items-center justify-between">
                 <span class="text-sm font-semibold text-stone-600">Produk terlaris</span>
                 <a href="{{ route('laporan.index') }}" class="w-8 h-8 rounded-full border border-stone-200 flex items-center justify-center text-stone-600 hover:border-[#156d42] hover:text-[#156d42] transition" title="Lihat detail produk">
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17 17 7M8 7h9v9"/></svg>
                 </a>
             </div>
-            <p class="mt-3 text-xl sm:text-[22px] font-extrabold tracking-tight text-stone-900 leading-tight">{{ $ringkasan['produk_terlaris'] ?? 'Belum ada penjualan' }}</p>
-            <p class="mt-3 flex items-center gap-1.5 text-xs text-stone-500">
+            <p class="mt-3 text-lg sm:text-xl min-[1280px]:text-[22px] font-extrabold tracking-tight text-stone-900 leading-tight">{{ $ringkasan['produk_terlaris'] ?? 'Belum ada penjualan' }}</p>
+            <p class="mt-3 flex flex-wrap items-center gap-1.5 gap-y-1 text-xs text-stone-500">
                 <span class="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 font-bold text-amber-800">{{ $ringkasan['produk_terlaris_qty'] }} porsi</span>
                 <span>{{ number_format($ringkasan['produk_terlaris_persentase'], 1, ',', '.') }}% dari total porsi</span>
             </p>
         </article>
 
         {{-- Sisa stok --}}
-        <article class="rounded-3xl bg-white border border-stone-200/80 p-5 shadow-[0_4px_20px_-10px_rgba(15,23,42,0.08)] flex flex-col justify-between">
+        <article class="rounded-3xl bg-white border border-stone-200/80 p-4 min-[1280px]:p-5 shadow-[0_4px_20px_-10px_rgba(15,23,42,0.08)] flex flex-col justify-between">
             <div class="flex items-center justify-between">
                 <span class="text-sm font-semibold text-stone-600">Sisa stok</span>
                 <a href="{{ route('stok.index') }}" class="w-8 h-8 rounded-full border border-stone-200 flex items-center justify-center text-stone-600 hover:border-[#156d42] hover:text-[#156d42] transition" title="Kelola stok">
@@ -248,11 +248,11 @@
                 </a>
             </div>
             <p @class([
-                'mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums',
+                'mt-3 text-xl sm:text-2xl min-[1280px]:text-3xl font-extrabold tracking-tight tabular-nums',
                 'text-red-600' => $stokMenipis,
                 'text-stone-900' => ! $stokMenipis,
             ])>{{ $stokSisa }} ekor</p>
-            <p class="mt-3 flex items-center gap-1.5 text-xs">
+            <p class="mt-3 flex flex-wrap items-center gap-1.5 gap-y-1 text-xs">
                 <span @class([
                     'px-2 py-0.5 rounded-md border font-bold',
                     'bg-red-50 border-red-200 text-red-700' => $stokMenipis,
