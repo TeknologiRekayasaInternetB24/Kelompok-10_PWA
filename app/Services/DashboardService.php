@@ -7,6 +7,7 @@ use App\Models\OrderItem;
 use App\Models\StockDaily;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class DashboardService
@@ -24,11 +25,21 @@ class DashboardService
         $hariIni = today();
         $ttl = max(1, (int) config('catat_bebek.cache.dashboard', 60));
 
-        return Cache::remember(
+        $ringkasan = Cache::remember(
             $this->cache->key('dashboard', $hariIni->toDateString()),
             now()->addSeconds($ttl),
             fn (): array => $this->hitungRingkasan($hariIni),
         );
+
+        $upcomingPreorders = $this->preorderMendatang($hariIni);
+
+        return [
+            ...$ringkasan,
+            'stok' => StockDaily::query()->whereDate('tanggal', $hariIni)->first(),
+            'recent_orders' => $this->orderTerbaru(),
+            'upcoming_preorders' => $upcomingPreorders,
+            'total_preorder_ekor' => (int) ceil((float) $upcomingPreorders->sum(fn (Order $order): float => $order->jumlah_ekor)),
+        ];
     }
 
     /**
@@ -61,24 +72,6 @@ class DashboardService
             ->whereHas('order', fn (Builder $query): Builder => $query->padaTanggal($hariIni))
             ->sum('qty');
 
-        $stok = StockDaily::query()->whereDate('tanggal', $hariIni)->first();
-
-        $recentOrders = Order::query()
-            ->with(['items.product'])
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->limit(5)
-            ->get();
-
-        $upcomingPreorders = Order::query()
-            ->with(['items.product'])
-            ->where('is_preorder', true)
-            ->whereDate('tanggal_pengambilan', '>=', $hariIni)
-            ->orderBy('tanggal_pengambilan')
-            ->orderBy('created_at')
-            ->limit(5)
-            ->get();
-
         return [
             'omzet_hari_ini' => $omzetHariIni,
             'omzet_kemarin' => $omzetKemarin,
@@ -91,12 +84,36 @@ class DashboardService
             'produk_terlaris_persentase' => $totalPorsi > 0
                 ? round(((int) ($produkTerlaris->total_qty ?? 0) / $totalPorsi) * 100, 1)
                 : 0.0,
-            'stok' => $stok,
-            'recent_orders' => $recentOrders,
-            'upcoming_preorders' => $upcomingPreorders,
-            'total_preorder_ekor' => (int) ceil((float) $upcomingPreorders->sum(fn (Order $order): float => $order->jumlah_ekor)),
             'grafik_omzet' => $this->grafikOmzet($hariIni),
         ];
+    }
+
+    /**
+     * @return Collection<int, Order>
+     */
+    private function orderTerbaru(): Collection
+    {
+        return Order::query()
+            ->with(['items.product'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
+    }
+
+    /**
+     * @return Collection<int, Order>
+     */
+    private function preorderMendatang(Carbon $hariIni): Collection
+    {
+        return Order::query()
+            ->with(['items.product'])
+            ->where('is_preorder', true)
+            ->whereDate('tanggal_pengambilan', '>=', $hariIni)
+            ->orderBy('tanggal_pengambilan')
+            ->orderBy('created_at')
+            ->limit(5)
+            ->get();
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\StockDaily;
+use App\Models\User;
 use App\Services\CacheVersionService;
 use App\Services\DashboardService;
 use App\Services\ReportService;
@@ -165,5 +166,24 @@ class CacheTtlTest extends TestCase
             expect($cache->version('dashboard'))->toBe($dashboardSebelumUpdate + 1)
                 ->and($cache->version('report'))->toBe($reportSebelumUpdate + 1);
         }
+    }
+
+    public function test_dashboard_tetap_tampil_saat_ringkasan_diambil_dari_cache_database(): void
+    {
+        config(['cache.default' => 'database']);
+        Cache::purge();
+
+        $user = User::factory()->create();
+
+        Order::factory()->create(['total' => 50000]);
+        Order::factory()->preorder()->create();
+
+        $this->actingAs($user)->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Rp50.000');
+
+        $this->actingAs($user)->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Rp50.000');
     }
 }

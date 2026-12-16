@@ -81,7 +81,6 @@ class ReportService
             'produk_terlaris' => $produk?->product?->nama,
             'produk_terlaris_qty' => (int) ($produk->total_qty ?? 0),
             'produk_terlaris_omzet' => (int) ($produk->total_omzet ?? 0),
-            'stok' => $stok,
             'stok_awal' => $stokAwal,
             'terjual' => $terjual,
             'sisa' => $sisa,
