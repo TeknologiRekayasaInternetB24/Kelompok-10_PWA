@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Menu;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class LandingPageTest extends TestCase
@@ -65,5 +66,26 @@ class LandingPageTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('Menu sedang diperbarui');
+    }
+
+    public function test_landing_page_tetap_tampil_saat_menu_diambil_dari_cache_database(): void
+    {
+        config(['cache.default' => 'database']);
+        Cache::purge();
+
+        Menu::factory()->create([
+            'nama' => 'Bebek Songkem Haji Ahmad',
+            'harga' => 35000,
+            'urutan' => 1,
+        ]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Bebek Songkem Haji Ahmad');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Bebek Songkem Haji Ahmad')
+            ->assertSee('Rp 35.000');
     }
 }

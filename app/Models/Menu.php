@@ -44,19 +44,27 @@ class Menu extends Model
     }
 
     /**
+     * URL publik gambar menu dari nilai kolom gambar.
+     */
+    public static function urlGambar(?string $gambar): ?string
+    {
+        if (blank($gambar)) {
+            return null;
+        }
+
+        if (str_starts_with($gambar, 'images/')) {
+            return asset($gambar);
+        }
+
+        return asset('storage/'.$gambar);
+    }
+
+    /**
      * URL publik gambar menu, baik bawaan di public/images maupun unggahan.
      */
     public function gambarUrl(): ?string
     {
-        if (blank($this->gambar)) {
-            return null;
-        }
-
-        if (str_starts_with($this->gambar, 'images/')) {
-            return asset($this->gambar);
-        }
-
-        return asset('storage/'.$this->gambar);
+        return self::urlGambar($this->gambar);
     }
 
     /**

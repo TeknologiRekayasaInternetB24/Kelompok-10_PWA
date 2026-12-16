@@ -242,7 +242,7 @@
                     <p class="section-sub">Sajian andalan, dimasak dengan bumbu rempah warisan keluarga. Pilih favoritmu, kami siapkan hangat-hangat.</p>
                 </div>
 
-                @if ($menus->isNotEmpty())
+                @if (filled($menus))
                     @php
                         $arcKelas = ['arc-orange', 'arc-cream', 'arc-lime'];
                     @endphp
@@ -252,20 +252,20 @@
                             <article class="menu-card">
                                 <div class="menu-plate">
                                     <span class="plate-arc {{ $arcKelas[$loop->index % count($arcKelas)] }}" aria-hidden="true"></span>
-                                    @if ($menu->tag)
-                                        <span class="menu-tag">{{ $menu->tag }}</span>
+                                    @if ($menu['tag'])
+                                        <span class="menu-tag">{{ $menu['tag'] }}</span>
                                     @endif
-                                    @if ($menu->gambarUrl())
-                                        <img class="menu-dish is-photo" src="{{ $menu->gambarUrl() }}" alt="{{ $menu->nama }}" width="800" height="800" loading="lazy">
+                                    @if ($menu['gambar_url'])
+                                        <img class="menu-dish is-photo" src="{{ $menu['gambar_url'] }}" alt="{{ $menu['nama'] }}" width="800" height="800" loading="lazy">
                                     @else
                                         <span class="menu-dish is-photo menu-dish-placeholder" aria-hidden="true">
                                             <svg viewBox="0 0 48 48"><use href="#icon-duck-mark"/></svg>
                                         </span>
                                     @endif
                                 </div>
-                                <h3>{{ $menu->nama }}</h3>
-                                <p class="menu-price">Rp {{ number_format($menu->harga, 0, ',', '.') }}</p>
-                                <a class="menu-order" href="https://wa.me/6285707078955?text={{ rawurlencode('Halo Bebek Songkem Haji Ahmad, saya mau pesan '.$menu->nama.'.') }}" target="_blank" rel="noopener">
+                                <h3>{{ $menu['nama'] }}</h3>
+                                <p class="menu-price">Rp {{ number_format($menu['harga'], 0, ',', '.') }}</p>
+                                <a class="menu-order" href="https://wa.me/6285707078955?text={{ rawurlencode('Halo Bebek Songkem Haji Ahmad, saya mau pesan '.$menu['nama'].'.') }}" target="_blank" rel="noopener">
                                     Pesan
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-arrow"/></svg>
                                 </a>
